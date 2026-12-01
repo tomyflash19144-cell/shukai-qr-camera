@@ -83,6 +83,11 @@
             setStatus('受付画面との接続がありません。受付画面からこのカメラページを開き直してください。');
             return;
           }
+          if (!validReturnOrigin) {
+            sent = false;
+            setStatus('受付画面の接続先を確認できません。受付画面から開き直してください。');
+            return;
+          }
           window.opener.postMessage(
             { type: 'SHUKAI_QR_SCANNED', memberId: memberId },
             returnOrigin
