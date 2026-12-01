@@ -35,6 +35,13 @@
   let scanner = null;
   let running = false;
   let sent = false;
+  const returnOrigin = new URLSearchParams(location.search).get('returnOrigin') || '';
+  let validReturnOrigin = false;
+  try {
+    const parsedOrigin = new URL(returnOrigin);
+    validReturnOrigin = parsedOrigin.protocol === 'https:' &&
+      (parsedOrigin.hostname === 'script.google.com' || parsedOrigin.hostname.endsWith('.googleusercontent.com'));
+  } catch (e) {}
 
   const statusEl = document.getElementById('status');
   const startButton = document.getElementById('startButton');
@@ -78,7 +85,7 @@
           }
           window.opener.postMessage(
             { type: 'SHUKAI_QR_SCANNED', memberId: memberId },
-            'https://script.google.com'
+            returnOrigin
           );
           setStatus('読み取りました。受付画面に戻って登録結果を確認してください。');
         },
