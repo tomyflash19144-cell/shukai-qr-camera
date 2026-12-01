@@ -77,7 +77,6 @@
           if (sent) return;
           sent = true;
           const memberId = String(decodedText).trim().replace(/^MEMBER:/i, '');
-          await stopCamera();
           if (!window.opener || window.opener.closed) {
             sent = false;
             setStatus('受付画面との接続がありません。受付画面からこのカメラページを開き直してください。');
@@ -92,7 +91,7 @@
             { type: 'SHUKAI_QR_SCANNED', memberId: memberId },
             returnOrigin
           );
-          setStatus('読み取りました。受付画面に戻って登録結果を確認してください。');
+          setStatus('読み取りました。受付画面で登録中です。次のQRコードをお待ちください。');
         },
         () => {}
       );
@@ -107,6 +106,13 @@
       setStatus('カメラ起動エラー：' + (e.name || 'Error') + ' / ' + (e.message || String(e)));
     }
   }
+
+
+  window.addEventListener('message', (event) => {
+    if (event.origin !== returnOrigin || !event.data || event.data.type !== 'SHUKAI_SCAN_ACK') return;
+    sent = false;
+    setStatus(event.data.message || '受付完了。次のQRコードを読み取ってください。');
+  });
 
   startButton.addEventListener('click', startCamera);
   stopButton.addEventListener('click', async () => {
