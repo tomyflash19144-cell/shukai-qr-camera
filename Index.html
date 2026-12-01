@@ -23,7 +23,7 @@
 <script>
 let token='', role='', scanner=null, scanning=false, lastText='', lastAt=0, cameraWindow=null;
 const CAMERA_ORIGIN='https://tomyflash19144-cell.github.io';
-const CAMERA_URL=CAMERA_ORIGIN+'/shukai-qr-camera/camera.html';
+const CAMERA_URL=CAMERA_ORIGIN+'/shukai-qr-camera/camera.html?returnOrigin='+encodeURIComponent(location.origin);
 function call(fn,...args){return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(new Error(e.message||e)))[fn](...args));}
 function showLogin(which){document.getElementById('staffLogin').classList.toggle('hidden',which!=='staff');document.getElementById('adminLogin').classList.toggle('hidden',which!=='admin');}
 async function loginStaff(){try{const r=await call('staffLogin',document.getElementById('loginId').value,document.getElementById('staffPin').value);enter(r);}catch(e){loginError(e);}}
