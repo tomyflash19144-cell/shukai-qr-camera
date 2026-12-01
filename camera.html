@@ -78,7 +78,7 @@
           }
           window.opener.postMessage(
             { type: 'SHUKAI_QR_SCANNED', memberId: memberId },
-            '*'
+            'https://script.google.com'
           );
           setStatus('読み取りました。受付画面に戻って登録結果を確認してください。');
         },
