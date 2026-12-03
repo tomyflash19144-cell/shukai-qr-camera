@@ -36,6 +36,7 @@
   let running = false;
   let sent = false;
   let audioContext = null;
+  let ackTimer = null;
   const returnOrigin = new URLSearchParams(location.search).get('returnOrigin') || '';
   let validReturnOrigin = false;
   try {
@@ -59,8 +60,8 @@
     if (!audioContext) return;
     const patterns = {
       success: [{ frequency: 880, delay: 0, duration: 0.13 }, { frequency: 1175, delay: 0.16, duration: 0.16 }],
-      duplicate: [{ frequency: 520, delay: 0, duration: 0.22 }],
-      error: [{ frequency: 260, delay: 0, duration: 0.18 }, { frequency: 260, delay: 0.24, duration: 0.18 }]
+      duplicate: [{ frequency: 330, delay: 0, duration: 0.34 }],
+      error: [{ frequency: 180, delay: 0, duration: 0.2 }, { frequency: 180, delay: 0.27, duration: 0.2 }]
     };
     (patterns[status] || []).forEach(tone => {
       const oscillator = audioContext.createOscillator();
@@ -143,8 +144,14 @@
     const status = ['success', 'duplicate', 'error'].includes(event.data.status)
       ? event.data.status : 'success';
     playTone(status);
-    setStatus(event.data.message || '受付処理が完了しました。次のQRコードを読み取ってください。', status);
-    sent = false;
+    setStatus(event.data.message || '受付処理が完了しました。', status);
+    // 結果を2秒間表示し、その間は同じQRの連続読み取りを防ぐ
+    if (ackTimer) clearTimeout(ackTimer);
+    ackTimer = setTimeout(() => {
+      sent = false;
+      setStatus('QRコードをカメラに映してください。');
+      ackTimer = null;
+    }, 2000);
   });
 
   startButton.addEventListener('click', startCamera);
