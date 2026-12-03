@@ -35,6 +35,7 @@
   let scanner = null;
   let running = false;
   let sent = false;
+  let audioContext = null;
   const returnOrigin = new URLSearchParams(location.search).get('returnOrigin') || '';
   let validReturnOrigin = false;
   try {
@@ -47,8 +48,33 @@
   const startButton = document.getElementById('startButton');
   const stopButton = document.getElementById('stopButton');
 
-  function setStatus(message) {
+  function setStatus(message, status = '') {
     statusEl.textContent = message;
+    statusEl.style.background = status === 'success' ? '#dff3e3' :
+      status === 'duplicate' ? '#fff1cc' :
+      status === 'error' ? '#fde2e0' : '#eef3f8';
+  }
+
+  function playTone(status) {
+    if (!audioContext) return;
+    const patterns = {
+      success: [{ frequency: 880, delay: 0, duration: 0.13 }, { frequency: 1175, delay: 0.16, duration: 0.16 }],
+      duplicate: [{ frequency: 520, delay: 0, duration: 0.22 }],
+      error: [{ frequency: 260, delay: 0, duration: 0.18 }, { frequency: 260, delay: 0.24, duration: 0.18 }]
+    };
+    (patterns[status] || []).forEach(tone => {
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = tone.frequency;
+      gain.gain.setValueAtTime(0.0001, audioContext.currentTime + tone.delay);
+      gain.gain.exponentialRampToValueAtTime(0.18, audioContext.currentTime + tone.delay + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + tone.delay + tone.duration);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(audioContext.currentTime + tone.delay);
+      oscillator.stop(audioContext.currentTime + tone.delay + tone.duration + 0.02);
+    });
   }
 
   async function stopCamera() {
@@ -68,6 +94,9 @@
     }
 
     try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass && !audioContext) audioContext = new AudioContextClass();
+      if (audioContext && audioContext.state === 'suspended') await audioContext.resume();
       if (!scanner) scanner = new Html5Qrcode('reader');
       setStatus('カメラを起動しています。');
       await scanner.start(
@@ -109,9 +138,13 @@
 
 
   window.addEventListener('message', (event) => {
-    if (event.origin !== returnOrigin || !event.data || event.data.type !== 'SHUKAI_SCAN_ACK') return;
+    if (event.origin !== returnOrigin || event.source !== window.opener ||
+        !event.data || event.data.type !== 'SHUKAI_SCAN_ACK') return;
+    const status = ['success', 'duplicate', 'error'].includes(event.data.status)
+      ? event.data.status : 'success';
+    playTone(status);
+    setStatus(event.data.message || '受付処理が完了しました。次のQRコードを読み取ってください。', status);
     sent = false;
-    setStatus(event.data.message || '受付完了。次のQRコードを読み取ってください。');
   });
 
   startButton.addEventListener('click', startCamera);
