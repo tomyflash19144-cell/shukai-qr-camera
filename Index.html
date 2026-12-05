@@ -56,7 +56,7 @@ async function printMemberCards(){
     const sheets = [];
     for(let i=0;i<members.length;i+=10){
       const cards = members.slice(i,i+10).map(member =>
-        '<div class="member-card"><div class="member-info"><div class="card-title">集会会員証</div><div class="member-name">'+escapeHtml(member.name)+'</div><div class="member-number">会員番号：'+escapeHtml(member.memberId)+'</div></div><div class="qr" data-code="'+escapeHtml(member.memberId)+'"></div></div>'
+        '<div class="member-card"><div class="member-info"><div class="card-title">大宮地区 会員証</div><div class="member-name">'+escapeHtml(member.name)+'</div><div class="member-number">会員番号：'+escapeHtml(member.memberId)+'</div></div><div class="qr" data-code="'+escapeHtml(member.memberId)+'"></div></div>'
       ).join('');
       sheets.push('<section class="sheet">'+cards+'</section>');
     }
