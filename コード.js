@@ -280,6 +280,19 @@ function getMemberCount(token) {
   return sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues().filter(r => r[0] && String(r[3] || '在籍') !== '退会').length;
 }
 
+// 在籍会員の会員証印刷用データ（管理者のみ）
+function getActiveMembersForCards(token) {
+  requireSession_(token, ['admin']);
+  const sh = SpreadsheetApp.getActive().getSheetByName(MEMBERS_SHEET);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues()
+    .filter(r => r[0] && String(r[3] || '在籍').trim() === '在籍' && String(r[1] || '').trim())
+    .map(r => ({
+      memberId: normalizeId_(r[0]),
+      name: String(r[1]).trim()
+    }));
+}
+
 function exportAttendanceCsv(token, eventId) {
   requireSession_(token, ['admin', 'staff']);
   const ss = SpreadsheetApp.getActive();
