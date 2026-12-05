@@ -102,16 +102,24 @@ async function printAttendanceList(){
       return '<section class="group"><h2>'+escapeHtml(group.name)+'グループ <span>（'+group.count+'人）</span></h2>'+
         '<table><thead><tr><th>会員番号</th><th>氏名</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
     }).join('');
-    const leftMembers = allMembers.slice(0, 25);
-    const rightMembers = allMembers.slice(25, 50);
+    const renderPage = pageMembers => {
+      const leftMembers = pageMembers.slice(0, 25);
+      const rightMembers = pageMembers.slice(25, 50);
+      return '<section class="report-page">'+
+        '<h1 class="report-title">大宮地区 集会出席者一覧表</h1>'+
+        '<p class="event-info">集会名：'+escapeHtml(data.eventName)+'　　開催日：'+escapeHtml(data.eventDate)+'</p>'+
+        '<div class="total-top">出席者総合計：'+data.total+'人</div>'+
+        '<div class="report-columns"><div class="report-column">'+renderColumn(leftMembers)+'</div><div class="report-column">'+renderColumn(rightMembers)+'</div></div>'+
+        '<div class="total-bottom">総合計　'+data.total+'人</div></section>';
+    };
+    const pageCount = Math.max(1, Math.ceil(allMembers.length / 50));
+    const pagesHtml = Array.from({length: pageCount}, (_, index) =>
+      renderPage(allMembers.slice(index * 50, (index + 1) * 50))
+    ).join('');
     const doc = '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>大宮地区 集会出席者一覧表</title><style>'+
-      '@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{margin:0;color:#111;font-family:system-ui,-apple-system,sans-serif;font-size:8pt}.toolbar{text-align:center;padding:12px;font-size:14px}.toolbar button{padding:9px 22px;font-size:15px}.report-title{text-align:center;font-size:13pt;margin:0 0 2mm}.event-info{text-align:center;margin:0 0 2mm}.total-top{font-size:10pt;font-weight:700;text-align:right;margin:0 0 2mm;padding:1mm;border:1px solid #555}.report-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5mm;align-items:start}.report-column{min-width:0}.group{margin:0 0 2mm;break-inside:avoid;page-break-inside:avoid}.group h2{font-size:9pt;margin:0 0 0.5mm;padding:0.8mm 1mm;background:#edf1f5;border-left:2px solid #333;break-after:avoid;page-break-after:avoid}.group h2 span{font-size:8pt;font-weight:400}table{width:100%;border-collapse:collapse;font-size:8pt}thead{display:table-header-group}th,td{border:1px solid #888;padding:0.6mm 1mm;text-align:left}th{background:#f5f5f5}tr{break-inside:avoid;page-break-inside:avoid}.member-id{width:21mm}.empty{margin:1mm 2mm;color:#555}.total-bottom{font-size:11pt;font-weight:700;text-align:right;margin-top:3mm;padding:2mm;border-top:1.5px solid #222;break-inside:avoid;page-break-inside:avoid}.toolbar button{cursor:pointer}@media print{.toolbar{display:none}.report-columns{break-inside:avoid;page-break-inside:avoid}}</style></head><body>'+
+      '@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{margin:0;color:#111;font-family:system-ui,-apple-system,sans-serif;font-size:8pt}.toolbar{text-align:center;padding:12px;font-size:14px}.toolbar button{padding:9px 22px;font-size:15px}.report-page{min-height:275mm;page-break-after:always;break-after:page}.report-page:last-of-type{page-break-after:auto;break-after:auto}.report-title{text-align:center;font-size:13pt;margin:0 0 2mm}.event-info{text-align:center;margin:0 0 2mm}.total-top{font-size:10pt;font-weight:700;text-align:right;margin:0 0 2mm;padding:1mm;border:1px solid #555}.report-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5mm;align-items:start}.report-column{min-width:0}.group{margin:0 0 2mm;break-inside:avoid;page-break-inside:avoid}.group h2{font-size:9pt;margin:0 0 0.5mm;padding:0.8mm 1mm;background:#edf1f5;border-left:2px solid #333;break-after:avoid;page-break-after:avoid}.group h2 span{font-size:8pt;font-weight:400}table{width:100%;border-collapse:collapse;font-size:8pt}thead{display:table-header-group}th,td{border:1px solid #888;padding:0.6mm 1mm;text-align:left}th{background:#f5f5f5}tr{break-inside:avoid;page-break-inside:avoid}.member-id{width:21mm}.empty{margin:1mm 2mm;color:#555}.total-bottom{font-size:11pt;font-weight:700;text-align:right;margin-top:3mm;padding:2mm;border-top:1.5px solid #222;break-inside:avoid;page-break-inside:avoid}.toolbar button{cursor:pointer}@media print{.toolbar{display:none}.report-page{margin:0}.report-columns{break-inside:avoid;page-break-inside:avoid}}</style></head><body>'+
       '<div class="toolbar"><button onclick="window.print()">印刷する</button>　A4縦・左右2列（各25名）・倍率100％で印刷してください。</div>'+
-      '<h1 class="report-title">大宮地区 集会出席者一覧表</h1>'+
-      '<p class="event-info">集会名：'+escapeHtml(data.eventName)+'　　開催日：'+escapeHtml(data.eventDate)+'</p>'+
-      '<div class="total-top">出席者総合計：'+data.total+'人</div>'+
-      '<div class="report-columns"><div class="report-column">'+renderColumn(leftMembers)+'</div><div class="report-column">'+renderColumn(rightMembers)+'</div></div>'+
-      '<div class="total-bottom">総合計　'+data.total+'人</div></body></html>';
+      pagesHtml+'</body></html>';
     printWindow.document.open(); printWindow.document.write(doc); printWindow.document.close();
     msg.textContent = '出席者 '+data.total+'名分の印刷プレビューを開きました。';
   }catch(e){
