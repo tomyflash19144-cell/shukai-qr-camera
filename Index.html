@@ -19,7 +19,7 @@
 <label>カメラが使えない場合：会員番号を入力</label><div class="row"><input id="manualId" inputmode="numeric" placeholder="例：0001"><button onclick="manualScan()">出席登録</button></div></div>
 <div class="card"><h2>3. 最近の受付記録</h2><button class="alt" onclick="refreshSummary()">集計を更新</button><div id="recent"></div></div>
 <div id="adminPanel" class="card hidden"><h2>管理者専用メニュー</h2>
-<h3>会員証QR印刷</h3><p class="small">在籍会員の氏名・会員番号とQRコードを、名刺サイズでA4用紙に印刷します。</p><button class="alt" onclick="printMemberCards()">在籍会員のQR会員証を印刷</button><div id="printMemberMsg" class="small"></div><h3>受付担当者を追加</h3><label>担当者名</label><input id="newStaffName" placeholder="例：佐藤"><label>初期暗証番号（数字6～12桁）</label><input id="newStaffPin" type="password" inputmode="numeric" placeholder="本人に別途伝える番号"><button onclick="addStaffUi()">担当者を登録</button><div id="newStaffResult"></div>
+<h3>会員証QR印刷</h3><p class="small">在籍会員の氏名・会員番号とQRコードを、名刺サイズでA4用紙に印刷します。</p><button class="alt" onclick="printMemberCards()">在籍会員のQR会員証を印刷</button><div id="printMemberMsg" class="small"></div><h3>出席者一覧印刷</h3><p class="small">選択中の集会について、グループ別の出席者名簿と総合計をA4縦向きで印刷します。</p><button class="alt" onclick="printAttendanceList()">グループ別出席者一覧を印刷</button><div id="printAttendanceMsg" class="small"></div><h3>受付担当者を追加</h3><label>担当者名</label><input id="newStaffName" placeholder="例：佐藤"><label>初期暗証番号（数字6～12桁）</label><input id="newStaffPin" type="password" inputmode="numeric" placeholder="本人に別途伝える番号"><button onclick="addStaffUi()">担当者を登録</button><div id="newStaffResult"></div>
 <h3>受付担当者一覧</h3><div id="staffList"></div><hr><h3>集会を追加</h3><label>集会名</label><input id="newEventName" placeholder="例：定例集会"><label>開催日</label><input id="newEventDate" type="date"><button onclick="addEventUi()">集会を追加</button><button class="danger" onclick="closeEvent()">選択中の集会を終了</button></div>
 </section></div>
 <script>
@@ -68,6 +68,41 @@ async function printMemberCards(){
   }catch(e){
     printWindow.close();
     msg.textContent = '印刷データの作成に失敗しました：'+e.message;
+  }
+}
+
+
+async function printAttendanceList(){
+  const eventId = document.getElementById('eventSelect').value;
+  if(!eventId){ alert('先に集会を選んでください。'); return; }
+  const printWindow = window.open('', '_blank');
+  if(!printWindow){ alert('印刷画面を開けません。ブラウザのポップアップを許可してください。'); return; }
+  const msg = document.getElementById('printAttendanceMsg');
+  msg.textContent = '出席者一覧を作成しています...';
+  try{
+    const data = await call('getAttendanceRosterForPrint', token, eventId);
+    const escapeHtml = value => String(value == null ? '' : value)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    const groupsHtml = (data.groups || []).map(group => {
+      const rows = (group.members || []).map(member =>
+        '<tr><td class="member-id">'+escapeHtml(member.memberId)+'</td><td>'+escapeHtml(member.name)+'</td></tr>'
+      ).join('');
+      return '<section class="group"><h2>'+escapeHtml(group.name)+'グループ <span>（'+group.count+'人）</span></h2>'+
+        (rows ? '<table><thead><tr><th>会員番号</th><th>氏名</th></tr></thead><tbody>'+rows+'</tbody></table>' : '<p class="empty">出席者なし</p>')+
+        '</section>';
+    }).join('');
+    const doc = '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>大宮地区 集会出席者一覧表</title><style>'+
+      '@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{margin:0;color:#111;font-family:system-ui,-apple-system,sans-serif;font-size:10.5pt}.toolbar{text-align:center;padding:12px;font-size:14px}.toolbar button{padding:9px 22px;font-size:15px}.report-title{text-align:center;font-size:18pt;margin:0 0 5mm}.event-info{text-align:center;margin:0 0 7mm}.total-top{font-size:14pt;font-weight:700;text-align:right;margin:0 0 6mm;padding:3mm;border:1px solid #555}.group{margin:0 0 6mm;break-inside:auto;page-break-inside:auto}.group h2{font-size:13pt;margin:0 0 2mm;padding:2mm 3mm;background:#edf1f5;border-left:3px solid #333;break-after:avoid;page-break-after:avoid}.group h2 span{font-size:11pt;font-weight:400}table{width:100%;border-collapse:collapse}thead{display:table-header-group}th,td{border:1px solid #888;padding:2mm 3mm;text-align:left}th{background:#f5f5f5}tr{break-inside:avoid;page-break-inside:avoid}.member-id{width:35mm}.empty{margin:2mm 3mm;color:#555}.total-bottom{font-size:15pt;font-weight:700;text-align:right;margin-top:8mm;padding:4mm;border-top:2px solid #222;break-inside:avoid;page-break-inside:avoid}.toolbar button{cursor:pointer}@media print{.toolbar{display:none}}</style></head><body>'+
+      '<div class="toolbar"><button onclick="window.print()">印刷する</button>　A4縦・倍率100％で印刷してください。</div>'+
+      '<h1 class="report-title">大宮地区 集会出席者一覧表</h1>'+
+      '<p class="event-info">集会名：'+escapeHtml(data.eventName)+'　　開催日：'+escapeHtml(data.eventDate)+'</p>'+
+      '<div class="total-top">出席者総合計：'+data.total+'人</div>'+groupsHtml+
+      '<div class="total-bottom">総合計　'+data.total+'人</div></body></html>';
+    printWindow.document.open(); printWindow.document.write(doc); printWindow.document.close();
+    msg.textContent = '出席者 '+data.total+'名分の印刷プレビューを開きました。';
+  }catch(e){
+    printWindow.close(); msg.textContent = '印刷データの作成に失敗しました：'+e.message;
   }
 }
 
