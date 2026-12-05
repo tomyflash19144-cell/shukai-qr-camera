@@ -273,6 +273,58 @@ function getSummary(token, eventId) {
   };
 }
 
+// 選択した集会のグループ別出席者一覧（管理者のみ・印刷用）
+function getAttendanceRosterForPrint(token, eventId) {
+  requireSession_(token, ['admin']);
+  if (!eventId) throw new Error('集会が選択されていません。');
+
+  const ss = SpreadsheetApp.getActive();
+  const eventSh = ss.getSheetByName(EVENTS_SHEET);
+  const eventRows = eventSh && eventSh.getLastRow() > 1
+    ? eventSh.getRange(2, 1, eventSh.getLastRow() - 1, 4).getValues()
+    : [];
+  const event = eventRows.find(r => String(r[0]) === String(eventId));
+  if (!event) throw new Error('選択した集会が見つかりません。');
+
+  const memberSh = ss.getSheetByName(MEMBERS_SHEET);
+  const memberRows = memberSh && memberSh.getLastRow() > 1
+    ? memberSh.getRange(2, 1, memberSh.getLastRow() - 1, 4).getValues()
+    : [];
+  const groupMap = {};
+  memberRows.forEach(r => {
+    if (r[0]) groupMap[normalizeId_(r[0])] = normalizeGroup_(r[2]);
+  });
+
+  const logSh = ss.getSheetByName(LOG_SHEET);
+  const logRows = logSh && logSh.getLastRow() > 1
+    ? logSh.getRange(2, 1, logSh.getLastRow() - 1, 6).getValues()
+    : [];
+  const selected = logRows.filter(r => String(r[1]) === String(eventId));
+
+  const grouped = {};
+  VALID_GROUPS.forEach(group => { grouped[group] = []; });
+  selected.forEach(r => {
+    const memberId = normalizeId_(r[3]);
+    const group = groupMap[memberId] || 'その他';
+    grouped[group].push({
+      memberId: memberId,
+      name: String(r[4] || '')
+    });
+  });
+
+  const groups = VALID_GROUPS.map(name => {
+    const members = grouped[name].sort((a, b) => a.memberId.localeCompare(b.memberId, 'ja'));
+    return { name: name, count: members.length, members: members };
+  });
+
+  return {
+    eventName: String(event[1] || ''),
+    eventDate: formatDate_(event[2]),
+    total: selected.length,
+    groups: groups
+  };
+}
+
 function getMemberCount(token) {
   requireSession_(token, ['admin', 'staff']);
   const sh = SpreadsheetApp.getActive().getSheetByName(MEMBERS_SHEET);
