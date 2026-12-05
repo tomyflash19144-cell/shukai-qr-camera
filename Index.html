@@ -18,7 +18,8 @@
 <div class="card"><h2>2. QRコード受付</h2><p class="small">スマートフォンの背面カメラでQRコードを読み取ります。</p><button id="openCameraBtn" onclick="openCamera()">スマホカメラを開く</button><div id="result"></div>
 <label>カメラが使えない場合：会員番号を入力</label><div class="row"><input id="manualId" inputmode="numeric" placeholder="例：0001"><button onclick="manualScan()">出席登録</button></div></div>
 <div class="card"><h2>3. 最近の受付記録</h2><button class="alt" onclick="refreshSummary()">集計を更新</button><div id="recent"></div></div>
-<div id="adminPanel" class="card hidden"><h2>管理者専用メニュー</h2><h3>受付担当者を追加</h3><label>担当者名</label><input id="newStaffName" placeholder="例：佐藤"><label>初期暗証番号（数字6～12桁）</label><input id="newStaffPin" type="password" inputmode="numeric" placeholder="本人に別途伝える番号"><button onclick="addStaffUi()">担当者を登録</button><div id="newStaffResult"></div>
+<div id="adminPanel" class="card hidden"><h2>管理者専用メニュー</h2>
+<h3>会員証QR印刷</h3><p class="small">在籍会員の氏名・会員番号とQRコードを、名刺サイズでA4用紙に印刷します。</p><button class="alt" onclick="printMemberCards()">在籍会員のQR会員証を印刷</button><div id="printMemberMsg" class="small"></div><h3>受付担当者を追加</h3><label>担当者名</label><input id="newStaffName" placeholder="例：佐藤"><label>初期暗証番号（数字6～12桁）</label><input id="newStaffPin" type="password" inputmode="numeric" placeholder="本人に別途伝える番号"><button onclick="addStaffUi()">担当者を登録</button><div id="newStaffResult"></div>
 <h3>受付担当者一覧</h3><div id="staffList"></div><hr><h3>集会を追加</h3><label>集会名</label><input id="newEventName" placeholder="例：定例集会"><label>開催日</label><input id="newEventDate" type="date"><button onclick="addEventUi()">集会を追加</button><button class="danger" onclick="closeEvent()">選択中の集会を終了</button></div>
 </section></div>
 <script>
@@ -33,6 +34,43 @@ function loginError(e){const el=document.getElementById('loginMsg');el.textConte
 async function enter(r){token=r.token;role=r.role;document.getElementById('login').classList.add('hidden');document.getElementById('app').classList.remove('hidden');document.getElementById('who').textContent=r.name;document.getElementById('role').textContent=role==='admin'?'管理者':'受付担当者';document.getElementById('adminPanel').classList.toggle('hidden',role!=='admin');await loadApp();}
 async function loadApp(){try{const [events,count]=await Promise.all([call('getEvents',token),call('getMemberCount',token)]);document.getElementById('memberCount').textContent=count;fillEvents(events);if(role==='admin')await loadStaff();if(events.length)await refreshSummary();}catch(e){alert(e.message);}}
 function fillEvents(events){const s=document.getElementById('eventSelect');s.innerHTML='';events.forEach(e=>{const o=document.createElement('option');o.value=e.id;o.textContent=e.name+'（'+e.date+'）';s.appendChild(o)});if(!events.length){const o=document.createElement('option');o.value='';o.textContent='管理者が集会を追加してください';s.appendChild(o);}}
+async function printMemberCards(){
+  // ポップアップはクリック直後に開き、ブラウザにブロックされないようにする
+  const printWindow = window.open('', '_blank');
+  if(!printWindow){
+    alert('印刷画面を開けません。ブラウザのポップアップを許可してください。');
+    return;
+  }
+  const msg = document.getElementById('printMemberMsg');
+  msg.textContent = '在籍会員を読み込んでいます...';
+  try{
+    const members = await call('getActiveMembersForCards', token);
+    if(!members.length){
+      printWindow.close();
+      msg.textContent = '印刷対象の在籍会員がいません。';
+      return;
+    }
+    const escapeHtml = value => String(value == null ? '' : value)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    const sheets = [];
+    for(let i=0;i<members.length;i+=10){
+      const cards = members.slice(i,i+10).map(member =>
+        '<div class="member-card"><div class="member-info"><div class="card-title">集会会員証</div><div class="member-name">'+escapeHtml(member.name)+'</div><div class="member-number">会員番号：'+escapeHtml(member.memberId)+'</div></div><div class="qr" data-code="'+escapeHtml(member.memberId)+'"></div></div>'
+      ).join('');
+      sheets.push('<section class="sheet">'+cards+'</section>');
+    }
+    const doc = '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>在籍会員 QR会員証</title><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script><style>@page{size:A4;margin:5mm}*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;color:#111}.toolbar{padding:12px;text-align:center;font-size:14px}.toolbar button{padding:10px 24px;font-size:16px}.sheet{width:200mm;min-height:275mm;margin:0 auto;display:grid;grid-template-columns:91mm 91mm;grid-auto-rows:55mm;column-gap:5mm;row-gap:0;justify-content:center;align-content:start;page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto;break-after:auto}.member-card{width:91mm;height:55mm;border:.3mm dashed #777;padding:3.5mm;display:flex;align-items:center;justify-content:space-between;overflow:hidden;page-break-inside:avoid;break-inside:avoid}.member-info{min-width:0;flex:1;padding-right:2mm}.card-title{font-size:10pt;font-weight:700;margin-bottom:5mm}.member-name{font-size:17pt;font-weight:700;line-height:1.3;overflow-wrap:anywhere;margin-bottom:4mm}.member-number{font-size:11pt;font-weight:600}.qr{width:34mm;height:34mm;flex:0 0 34mm;display:flex;align-items:center;justify-content:center}.qr img,.qr canvas{width:34mm!important;height:34mm!important}.toolbar button{cursor:pointer}@media print{.toolbar{display:none}.sheet{margin:0 auto}}</style></head><body><div class="toolbar"><button onclick="window.print()">印刷する</button>　A4・倍率100％で印刷してください。</div>'+sheets.join('')+'<script>document.querySelectorAll(".qr").forEach(el=>new QRCode(el,{text:el.dataset.code,width:300,height:300,correctLevel:QRCode.CorrectLevel.M}));<\/script></body></html>';
+    printWindow.document.open();
+    printWindow.document.write(doc);
+    printWindow.document.close();
+    msg.textContent = '在籍会員 '+members.length+'名分の印刷画面を開きました。';
+  }catch(e){
+    printWindow.close();
+    msg.textContent = '印刷データの作成に失敗しました：'+e.message;
+  }
+}
+
 async function addStaffUi(){try{const r=await call('addStaff',token,document.getElementById('newStaffName').value,document.getElementById('newStaffPin').value);document.getElementById('newStaffResult').textContent='登録完了。ログインID：'+r.loginId+'。このIDと設定した暗証番号を担当者本人に安全に伝えてください。';document.getElementById('newStaffName').value='';document.getElementById('newStaffPin').value='';await loadStaff();}catch(e){alert(e.message);}}
 async function loadStaff(){const list=await call('listStaff',token),box=document.getElementById('staffList');box.innerHTML='';if(!list.length){box.textContent='受付担当者はまだ登録されていません。';return;}list.forEach(s=>{const d=document.createElement('div');d.className='card';const t=document.createElement('div');t.textContent=s.name+' / ID: '+s.loginId+' / '+s.status;d.appendChild(t);const b=document.createElement('button');b.className=s.status==='有効'?'danger':'alt';b.textContent=s.status==='有効'?'利用停止':'利用再開';b.onclick=async()=>{try{await call('setStaffStatus',token,s.id,s.status==='有効'?'停止':'有効');await loadStaff();}catch(e){alert(e.message);}};d.appendChild(b);box.appendChild(d);});}
 async function addEventUi(){try{await call('addEvent',token,document.getElementById('newEventName').value,document.getElementById('newEventDate').value);document.getElementById('newEventName').value='';fillEvents(await call('getEvents',token));alert('集会を追加しました。');}catch(e){alert(e.message);}}
